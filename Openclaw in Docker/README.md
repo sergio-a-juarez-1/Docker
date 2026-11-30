@@ -1,4 +1,4 @@
-# OpenClaw in Docker (Hardened Setup with Free Google Gemini API)
+# OpenClaw in Docker (Hardened Setup - Google Gemini API)
 
 A self-hosted, least-privilege Docker setup for [OpenClaw](https://github.com/openclaw/openclaw) (`v2026.11.12+`) based on Ubuntu. This build packages Node.js 24, the OpenClaw runtime, and the GitHub CLI (`gh`) under a dedicated non-root user (`openclaw`, UID `1000`) with dropped Linux capabilities (`--cap-drop ALL`) and persistent local configuration.
 
