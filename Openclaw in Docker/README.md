@@ -21,7 +21,7 @@ A self-hosted, least-privilege Docker setup for [OpenClaw](https://github.com/op
 Build the image from the project root directory (pass `-f dockerfile` if the file is lowercase):
 
 ```bash
-docker build -f dockerfile -t aimvector/openclaw .
+docker build -t aimvector/openclaw .
 ```
 
 ### What's Inside the Image:
