@@ -64,60 +64,14 @@ chmod -R go-w ~/.openclaw
 
 ---
 
-## Step 3: Configure Google Gemini API (Free Tier)
+## Step 3: Generate Your Local Gateway Token & Start the Container
 
-1. **Generate a Free API Key:**
-   * Visit [Google AI Studio](https://aistudio.google.com), sign in, and click **Get API key** (no credit card required for the free tier).
-
-2. **Run Interactive Onboarding Inside a Temporary Container:**
-   ```bash
-   docker run -it --rm \
-     --cap-drop ALL \
-     -v ~/.openclaw:/home/openclaw/.openclaw \
-     -v ~/.openclaw/tmp-logs:/tmp/openclaw \
-     --entrypoint openclaw \
-     openclaw:local onboard --classic
-   ```
-   * Select **Google** as the provider, choose **API key** (do **not** select `Keep current config`), paste your key, and explicitly set your default model to `google/gemini-3.1-pro-preview`.
-
-3. **Bind Your API Key to the `default` Agent:**
-   Because `openclaw.json` defines `"default"` as the agent ID (`agents.entries.default`) while `onboard` saves credentials to `"main"`, register your key directly for `--agent default`:
-   ```bash
-   docker run -it --rm \
-     --cap-drop ALL \
-     -v ~/.openclaw:/home/openclaw/.openclaw \
-     -v ~/.openclaw/tmp-logs:/tmp/openclaw \
-     --entrypoint openclaw \
-     openclaw:local models auth paste-api-key --provider google --agent default
-   ```
-
----
-
-## Step 4: Generate Your Local Gateway Token
-
-Generate a local authentication password (`$0`, generated locally via `openssl`) to protect your Web Control UI:
+Generate a local authentication password (`$0`, generated locally via `openssl`) to protect your Web Control UI, then launch the container in the background:
 
 ```bash
 export OPENCLAW_GATEWAY_TOKEN="$(openssl rand -hex 32)"
 echo "Copy this Gateway Token: ${OPENCLAW_GATEWAY_TOKEN}"
-```
 
-*(Note: If `openclaw onboard` wrote a static `"token"` field inside `gateway.auth` in `~/.openclaw/openclaw.json`, that config value takes precedence over `OPENCLAW_GATEWAY_TOKEN`. Check with `grep -A 5 '"auth"' ~/.openclaw/openclaw.json`.)*
-
----
-
-## Step 5: Run the Container
-
-### Security & Runtime Flags Explained
-* **`--cap-drop ALL`**: Strips all Linux kernel capabilities, leaving zero elevated root privileges.
-* **`--memory="2g" --memory-swap="3g"`**: Provides enough headroom for OpenClaw's 9 startup worker threads (~730 MB+ RSS peak) so Linux does not OOM-kill (`Exited 137`) the container during boot.
-* **`--net host`**: Shares host networking so the Control UI is exposed on `127.0.0.1:18789`.
-* **`-v ~/.openclaw:/home/openclaw/.openclaw`**: Persists `openclaw.json`, SQLite auth stores, memory, sessions, and custom skills.
-* **`-v ~/.openclaw/tmp-logs:/tmp/openclaw`**: Provides a writable `/tmp/openclaw` directory for daily log files under `--cap-drop ALL`.
-* **`-v "$PWD":/work`**: Mounts your current project directory into `/work`.
-
-### Start in the Background (Persistent Production / HomeLab)
-```bash
 docker run -d \
   --name openclaw \
   --restart unless-stopped \
@@ -133,21 +87,54 @@ docker run -d \
   openclaw:local
 ```
 
-Wait ~25 seconds for startup to finish (`docker logs openclaw | tail -n 15`), and optionally sync your migrated config back to your repo folder:
-```bash
-cp ~/.openclaw/openclaw.json ./openclaw.json
-```
+### Security & Runtime Flags Explained
+* **`--cap-drop ALL`**: Strips all Linux kernel capabilities, leaving zero elevated root privileges.
+* **`--memory="2g" --memory-swap="3g"`**: Provides enough headroom for OpenClaw's 9 startup worker threads (~730 MB+ RSS peak) so Linux does not OOM-kill (`Exited 137`) the container during boot.
+* **`--net host`**: Shares host networking so the Control UI is exposed on `127.0.0.1:18789`.
+* **`-v ~/.openclaw:/home/openclaw/.openclaw`**: Persists `openclaw.json`, SQLite auth stores, memory, sessions, and custom skills.
+* **`-v ~/.openclaw/tmp-logs:/tmp/openclaw`**: Provides a writable `/tmp/openclaw` directory for daily log files under `--cap-drop ALL`.
+* **`-v "$PWD":/work`**: Mounts your current project directory into `/work`.
+
+*(Note: If you copied an older `openclaw.json` template using legacy `agents.list` keys, run `docker exec -it openclaw openclaw doctor --fix` once to migrate it to the current schema.)*
 
 ---
 
-## Step 6: Access the Control UI
+## Step 4: Configure Google Gemini API (Free Tier)
+
+1. **Get or Retrieve Your Free API Key:**
+   * Visit [Google AI Studio API Keys](https://aistudio.google.com/apikey), sign in, and click **Create API key** (or copy your existing `AIza...` key—no credit card required for the free tier).
+
+2. **Set the Primary Model & Bind Your Key to the `default` Agent:**
+   Run these commands against your running container to enable Google Gemini, paste your `AIza...` key directly into the `default` agent's SQLite auth store, and restart:
+   ```bash
+   # 1. Set primary model to Google Gemini and enable the Google plugin
+   docker exec openclaw openclaw config set agents.defaults.model.primary "google/gemini-3.1-pro-preview"
+   docker exec openclaw openclaw config set plugins.entries.google.enabled true
+
+   # 2. Paste your AIza... API key when prompted
+   docker exec -it openclaw openclaw models auth paste-api-key --provider google --agent default
+
+   # 3. Restart the container to load the new configuration
+   docker restart openclaw
+   ```
+
+3. **Verify & Sync Your Config:**
+   Wait ~25 seconds for startup to finish (`docker logs openclaw | tail -n 15`), confirm the active model, and optionally sync your updated config back to your repo folder:
+   ```bash
+   grep -A 4 '"model"' ~/.openclaw/openclaw.json
+   cp ~/.openclaw/openclaw.json ./openclaw.json
+   ```
+
+---
+
+## Step 5: Access the Control UI
 
 1. Open your browser and navigate to the full URL **including port `18789`**:
    ```text
    http://127.0.0.1:18789/
    ```
-2. Open **Settings** and paste your `OPENCLAW_GATEWAY_TOKEN` (or the token stored in `gateway.auth.token` inside `~/.openclaw/openclaw.json`) to authenticate.
-3. Open the **Chat** tab to start interacting with your assistant.
+2. Open **Settings** and paste your `OPENCLAW_GATEWAY_TOKEN` (or check `gateway.auth.token` inside `~/.openclaw/openclaw.json`) to authenticate.
+3. Open the **Chat** tab to start interacting with your assistant. *(To share local Markdown or project files with OpenClaw, place them in your mounted project folder and ask OpenClaw to read `/work/<filename>`.)*
 
 ---
 
@@ -158,6 +145,6 @@ cp ~/.openclaw/openclaw.json ./openclaw.json
 | **`Exited (137)` / `Killed` on boot** | Container hit a tight `--memory` cap during runtime `npm` installs or across OpenClaw's 9 startup workers. | Remove unused `npm install` commands from `entrypoint.sh`, set `NODE_OPTIONS="--max-old-space-size=256"`, and use `--memory="2g" --memory-swap="3g"`. |
 | **`Temp workspace ancestor "$OPENCLAW_STATE_DIR" is group/world writable`** | Ubuntu's `umask 002` created `~/.openclaw` with `g+w` permissions, which OpenClaw `v2026.11.12+` blocks. | Run `sudo chown -R 1000:1000 ~/.openclaw` and `chmod -R go-w ~/.openclaw`. |
 | **`log file append failed; file=openclaw-YYYY-MM-DD.log`** | `/tmp/openclaw` was not writable by UID `1000` under `--cap-drop ALL`. | Create `~/.openclaw/tmp-logs` on the host and mount `-v ~/.openclaw/tmp-logs:/tmp/openclaw`. |
-| **`No API key found for provider "google" (agentDir: .../agents/default/agent)`** | `onboard` saved the key under the `main` agent while `openclaw.json` uses `"default"`. | Run `openclaw models auth paste-api-key --provider google --agent default` inside a temporary container. |
-| **`Connection refused` at `http://127.0.0.1`** | Missing port `:18789` or the container exited after startup. | Always include `:18789` (`http://127.0.0.1:18789/`) and verify the container is running with `docker ps`. |
-| **`This Gateway expects its token`** | `onboard` saved a static `gateway.auth.token` in `~/.openclaw/openclaw.json` overriding your env var. | Copy the token from `gateway.auth.token` in `~/.openclaw/openclaw.json` or remove that line and restart the container. |
+| **`No API key found for provider "google" (agentDir: .../agents/default/agent)`** | Key was saved under `main` instead of `"default"`, or `openclaw.json` still pointed to a local provider. | Run `openclaw config set agents.defaults.model.primary "google/gemini-3.1-pro-preview"` and `openclaw models auth paste-api-key --provider google --agent default`, then restart. |
+| **`Connection refused` / `Gateway unreachable` at `http://127.0.0.1`** | Missing port `:18789` or the container exited after startup. | Always include `:18789` (`http://127.0.0.1:18789/`) and verify the container is running with `docker ps`. |
+| **`This Gateway expects its token`** | A static `gateway.auth.token` in `~/.openclaw/openclaw.json` overrode your shell's `OPENCLAW_GATEWAY_TOKEN` env var. | Copy the token from `gateway.auth.token` in `~/.openclaw/openclaw.json` or remove that line and restart the container. |
