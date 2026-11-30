@@ -1,24 +1,29 @@
 FROM ubuntu:latest
 
 # Install necessary packages
-RUN apt-get update && apt-get install -y curl bash git tree
+RUN apt-get update && apt-get install -y \
+    curl \
+    bash \
+    git \
+    tree \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 24 globally via nodesource
-RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
-    && apt-get install -y nodejs
+# Install Node.js 24 globally via NodeSource
+RUN curl -fsSL https://nodesource.com | bash - \
+    && apt-get install -y nodejs \
+    && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
 RUN usermod -l openclaw -d /home/openclaw -m ubuntu \
     && groupmod -n openclaw ubuntu
 
-# Install Openclaw without onboarding
-RUN su -c "curl -fsSL https://openclaw.ai/install.sh | bash -s -- --no-onboard" openclaw
+# Install OpenClaw without onboarding
+RUN su -c "curl -fsSL https://openclaw.ai | bash -s -- --no-onboard" openclaw
 
 ENV PATH="/home/openclaw/.npm-global/bin:/home/openclaw/.local/bin:$PATH"
 
-# Install optional tools
-# Github CLI
-RUN curl -fsSL https://github.com/cli/cli/releases/download/v2.96.0/gh_2.96.0_linux_amd64.tar.gz -o gh_2.96.0_linux_amd64.tar.gz \
+# Install GitHub CLI
+RUN curl -fsSL https://github.com -o gh_2.96.0_linux_amd64.tar.gz \
     && tar -xzf gh_2.96.0_linux_amd64.tar.gz \
     && mv gh_2.96.0_linux_amd64/bin/gh /usr/local/bin/gh \
     && rm -rf gh_2.96.0_linux_amd64 gh_2.96.0_linux_amd64.tar.gz
@@ -30,4 +35,4 @@ WORKDIR /home/openclaw
 COPY --chown=openclaw:openclaw entrypoint.sh /home/openclaw/entrypoint.sh
 RUN chmod +x /home/openclaw/entrypoint.sh
 
-ENTRYPOINT ["/home/openclaw/entrypoint.sh"]u@u:~/marcel-openclaw/ai/agents/openclaw$ 
+ENTRYPOINT ["/home/openclaw/entrypoint.sh"]
