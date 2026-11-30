@@ -1,4 +1,3 @@
-u@u:~/marcel-openclaw/ai/agents/openclaw$ cat dockerfile 
 FROM ubuntu:latest
 
 # Install necessary packages
