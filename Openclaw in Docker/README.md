@@ -1,6 +1,6 @@
 # OpenClaw in Docker (Hardened Setup)
 
-A self-hosted, least-privilege Docker setup for [OpenClaw](https://github.com) based on Ubuntu. This build packages Node.js 24, the OpenClaw runtime, and the GitHub CLI (`gh`) under a dedicated non-root user (`openclaw`) with dropped Linux capabilities (`--cap-drop ALL`) and persistent local configuration.
+A self-hosted, least-privilege Docker setup for [OpenClaw](https://github.com/openclaw/openclaw) based on Ubuntu. This build packages Node.js 24, the OpenClaw runtime, and the GitHub CLI (`gh`) under a dedicated non-root user (`openclaw`) with dropped Linux capabilities (`--cap-drop ALL`) and persistent local configuration.
 
 ---
 
@@ -134,6 +134,6 @@ docker run -d \
 
 1. Open the Control UI in your browser:
    ```text
-   http://127.0.0
+   http://127.0.0.1:18789/
    ```
 2. Navigate to **Settings** and paste your `OPENCLAW_GATEWAY_TOKEN` to authenticate.
